@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # MQTT Broker
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: otn-mosquitto
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./simulator/mosquitto.conf:/mosquitto/config/mosquitto.conf
+    restart: unless-stopped
+
+  # Device Simulator - Heat Pump
+  simulator-heatpump:
+    build:
+      context: ./simulator
+      dockerfile: Dockerfile
+    container_name: otn-heatpump-sim
+    depends_on:
+      - mosquitto
+    environment:
+      - MQTT_BROKER=mosquitto
+      - MQTT_PORT=1883
+      - DEVICE_ID=hp_001
+      - DEVICE_TYPE=air_source_heat_pump
+      - SIMULATION_SPEED=60
+    restart: unless-stopped
+
+  # Price Simulator
+  simulator-price:
+    build:
+      context: ./simulator
+      dockerfile: Dockerfile.price
+    container_name: otn-price-sim
+    depends_on:
+      - mosquitto
+    environment:
+      - MQTT_BROKER=mosquitto
+      - MQTT_PORT=1883
+    restart: unless-stopped
+
+  # Web Dashboard
+  dashboard:
+    build:
+      context: ./simulator/dashboard
+      dockerfile: Dockerfile
+    container_name: otn-dashboard
+    ports:
+      - "8080:80"
+    depends_on:
+      - mosquitto
+    environment:
+      - MQTT_BROKER=mosquitto
+      - MQTT_PORT=1883
+    restart: unless-stopped
+
+networks:
+  default:
+    name: otn-network
